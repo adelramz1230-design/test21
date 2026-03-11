@@ -1,122 +1,118 @@
 ﻿#include <iostream>
 #include <string>
 #include <vector>
-#include <algorithm>
+#include <algorithm> // для std::find
 using namespace std;
 
-// Интерфейс наблюдателя
+//Интерфейс наблюдателя
 class Customer
 {
 public:
     virtual ~Customer() {}
     virtual void update(const string& discountMessage) = 0;
-    virtual string getName() const = 0;
 };
 
-// Базовый класс для всех клиентов
-class RegularCustomer : public Customer
-{
-private:
-    string name;
-
-public:
-    RegularCustomer(const string& n) : name(n) {}
-
-    string getName() const override
-    {
-        return name;
-    }
-
-    void update(const string& discountMessage) override
-    {
-        cout << "Regular customer " << name << " received: " << discountMessage << endl;
-    }
-};
-
-// Дополнительный тип клиента для примера
-class VipCustomer : public Customer
-{
-private:
-    string name;
-    int bonusPoints;
-
-public:
-    VipCustomer(const string& n, int points = 100) : name(n), bonusPoints(points) {}
-
-    string getName() const override
-    {
-        return name + " (VIP)";
-    }
-
-    void update(const string& discountMessage) override
-    {
-        cout << "VIP customer " << name << " with " << bonusPoints
-            << " bonus points received: " << discountMessage << endl;
-    }
-};
-
-// Наблюдаемый объект (Магазин)
 class Store
 {
 private:
-    vector<Customer*> customers;
-    string currentDiscount;
-
+    vector< Customer*> customers; //Список подписчиков на сигнал
+    string currentDiscount = "";
 public:
     void subscribe(Customer* cust)
     {
         customers.push_back(cust);
-        cout << "Customer " << cust->getName() << " subscribed" << endl;
     }
-
     void unsubscribe(Customer* cust)
     {
         auto iterator = find(customers.begin(), customers.end(), cust);
         if (iterator != customers.end())
         {
             customers.erase(iterator);
-            cout << "Customer " << cust->getName() << " unsubscribed" << endl;
         }
     }
-
     void notify()
-    {
-        // Запуск уведомлений 1
-        cout << "\n=== Notifying customers about discount ===\n";
+    { //Запуск уведомлений
         for (auto cust : customers)
         {
             cust->update(currentDiscount);
         }
     }
-
     void setDiscount(const string& disc)
     {
         currentDiscount = disc;
         notify();
+    }
+
+};
+
+class RegularCustomer : public Customer
+{
+private:
+    string name = "";
+public:
+    RegularCustomer(const string& n) :name(n) {}
+    void update(const string& message) override
+    {
+        cout << "Покупатель " << name << " получил уведомление: " << message << endl;
+    }
+};
+
+class VIPCustomer : public Customer
+{
+private:
+    string name = "";
+public:
+    VIPCustomer(const string& n) :name(n) {}
+    void update(const string& message) override
+    {
+        cout
+            << "VIP Покупатель "
+            << name
+            << " получил ЭКСКЛЮЗИВНОЕ уведомление: "
+            << message
+            << " + БОНУС!"
+            << endl;
+    }
+};
+
+// Новый класс наблюдателя - EmailCustomer
+class EmailCustomer : public Customer
+{
+private:
+    string name = "";
+public:
+    EmailCustomer(const string& n) : name(n) {}
+
+    void update(const string& message) override
+    {
+        cout << "Email to " << name << ": " << message << endl;
     }
 };
 
 int main()
 {
     setlocale(LC_ALL, "RUS");
-
     Store store;
+    RegularCustomer yamilya("Ямиля");
+    RegularCustomer vika("Вика");
+    VIPCustomer  leyla("Лейла");
 
-    RegularCustomer bob("Bob");
-    RegularCustomer alice("Alice");
-    VipCustomer charlie("Charlie", 500);
-    VipCustomer diana("Diana", 1000);
+    store.subscribe(&yamilya);
+    store.subscribe(&vika);
+    store.subscribe(&leyla);
 
-    store.subscribe(&bob);
-    store.subscribe(&alice);
-    store.subscribe(&charlie);
-    store.subscribe(&diana);
+    store.setDiscount("Скидка 20% на все товары!");
+    cout << endl;
 
-    store.setDiscount("Скидка 20% на всё!");
+    // Отписываем Вику
+    store.unsubscribe(&vika);
 
-    store.unsubscribe(&alice);
+    // Создаем и подписываем нового наблюдателя EmailCustomer
+    EmailCustomer david("Дэвид");
+    store.subscribe(&david);
 
-    store.setDiscount("Скидка 30% на электронику!");
+    // Тестируем с новой скидкой после отписки Боба (в нашем случае Вики)
+    store.setDiscount("Скидка 90% на все товары!");
 
     return 0;
 }
