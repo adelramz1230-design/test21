@@ -1,118 +1,102 @@
 ﻿#include <iostream>
 #include <string>
-#include <vector>
-#include <algorithm> // для std::find
 using namespace std;
 
-//Интерфейс наблюдателя
-class Customer
-{
+
+class USBDevice {
 public:
-    virtual ~Customer() {}
-    virtual void update(const string& discountMessage) = 0;
+    virtual ~USBDevice() = default;
 };
 
-class Store
-{
+class USBPrinter : public USBDevice {
+public:
+    virtual string print(const string& data, int quality) = 0;
+};
+
+class USBScanner : public USBDevice {
+public:
+    virtual string scan(int quality) = 0;
+};
+
+
+class OldLPTPrinter {
+public:
+    string printLPT(const string& data) {
+        return "LPT принтер: " + data;
+    }
+};
+
+class OldLPTScanner {
+public:
+    string scanLPT() {
+        return "LPT сканер: документ отсканирован";
+    }
+};
+
+
+class PrinterAdapter : public USBPrinter {
 private:
-    vector< Customer*> customers; //Список подписчиков на сигнал
-    string currentDiscount = "";
-public:
-    void subscribe(Customer* cust)
-    {
-        customers.push_back(cust);
-    }
-    void unsubscribe(Customer* cust)
-    {
-        auto iterator = find(customers.begin(), customers.end(), cust);
-        if (iterator != customers.end())
-        {
-            customers.erase(iterator);
-        }
-    }
-    void notify()
-    { //Запуск уведомлений
-        for (auto cust : customers)
-        {
-            cust->update(currentDiscount);
-        }
-    }
-    void setDiscount(const string& disc)
-    {
-        currentDiscount = disc;
-        notify();
+    OldLPTPrinter* printer;
+
+    string qualityToString(int q) {
+        if (q >= 80) return "высокое";
+        if (q >= 50) return "среднее";
+        return "черновик";
     }
 
+public:
+    PrinterAdapter(OldLPTPrinter* p) : printer(p) {}
+
+    string print(const string& data, int quality) override {
+        string qStr = qualityToString(quality);
+        return printer->printLPT(data + " [качество " + qStr + "] (USB адаптер)");
+    }
 };
 
-class RegularCustomer : public Customer
-{
+
+class ScannerAdapter : public USBScanner, private OldLPTScanner {
 private:
-    string name = "";
+    string qualityToString(int q) {
+        if (q >= 80) return "высокое разрешение";
+        if (q >= 50) return "среднее разрешение";
+        return "низкое разрешение";
+    }
+
 public:
-    RegularCustomer(const string& n) :name(n) {}
-    void update(const string& message) override
-    {
-        cout << "Покупатель " << name << " получил уведомление: " << message << endl;
+    string scan(int quality) override {
+        string result = scanLPT();
+        string qStr = qualityToString(quality);
+        return result + " [" + qStr + "] (USB адаптер)";
     }
 };
 
-class VIPCustomer : public Customer
+int main() 
 {
-private:
-    string name = "";
-public:
-    VIPCustomer(const string& n) :name(n) {}
-    void update(const string& message) override
-    {
-        cout
-            << "VIP Покупатель "
-            << name
-            << " получил ЭКСКЛЮЗИВНОЕ уведомление: "
-            << message
-            << " + БОНУС!"
-            << endl;
-    }
-};
+    setlocale(0, "ru");
+    cout << "=== USB АДАПТЕР ===\n\n";
 
-// Новый класс наблюдателя - EmailCustomer
-class EmailCustomer : public Customer
-{
-private:
-    string name = "";
-public:
-    EmailCustomer(const string& n) : name(n) {}
+    // Старые устройства
+    OldLPTPrinter oldPrinter;
+    OldLPTScanner oldScanner;
 
-    void update(const string& message) override
-    {
-        cout << "Email to " << name << ": " << message << endl;
-    }
-};
+    // Адаптеры
+    PrinterAdapter printerAdapter(&oldPrinter);
+    ScannerAdapter scannerAdapter;
 
-int main()
-{
-    setlocale(LC_ALL, "RUS");
-    Store store;
-    RegularCustomer yamilya("Ямиля");
-    RegularCustomer vika("Вика");
-    VIPCustomer  leyla("Лейла");
+    // USB интерфейсы
+    USBPrinter* usbPrinter = &printerAdapter;
+    USBScanner* usbScanner = &scannerAdapter;
 
-    store.subscribe(&yamilya);
-    store.subscribe(&vika);
-    store.subscribe(&leyla);
+   
+    cout << "Печать с разным качеством:\n";
+    cout << "1. " << usbPrinter->print("Отчет.pdf", 95) << "\n";
+    cout << "2. " << usbPrinter->print("Черновик.txt", 45) << "\n";
+    cout << "3. " << usbPrinter->print("Фото.jpg", 75) << "\n";
 
-    store.setDiscount("Скидка 20% на все товары!");
-    cout << endl;
-
-    // Отписываем Вику
-    store.unsubscribe(&vika);
-
-    // Создаем и подписываем нового наблюдателя EmailCustomer
-    EmailCustomer david("Дэвид");
-    store.subscribe(&david);
-
-    // Тестируем с новой скидкой после отписки Боба (в нашем случае Вики)
-    store.setDiscount("Скидка 90% на все товары!");
+    cout << "\nСканирование с разным качеством:\n";
+    cout << "1. " << usbScanner->scan(85) << "\n";
+    cout << "2. " << usbScanner->scan(30) << "\n";
+    cout << "3. " << usbScanner->scan(60) << "\n";
 
     return 0;
 }
