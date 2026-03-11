@@ -81,7 +81,7 @@ public:
 
     void notify()
     {
-        // Запуск уведомлений
+        // Запуск уведомлений 1
         cout << "\n=== Notifying customers about discount ===\n";
         for (auto cust : customers)
         {
