@@ -1,118 +1,109 @@
 ﻿#include <iostream>
 #include <string>
-#include <vector>
-#include <algorithm> // для std::find
-using namespace std;
 
-//Интерфейс наблюдателя
-class Customer
-{
+// Контекст: Автомат
+class VendingMachine;
+
+// Абстрактное состояние
+class State {
 public:
-    virtual ~Customer() {}
-    virtual void update(const string& discountMessage) = 0;
+    virtual void insertCoin(VendingMachine* vm) = 0;
+    virtual void dispense(VendingMachine* vm) = 0;
+    virtual void ejectCoin(VendingMachine* vm) = 0;
 };
 
-class Store
-{
+// Конкретные состояния
+class NoCoinState : public State {
+public:
+    void insertCoin(VendingMachine* vm) override;
+    void dispense(VendingMachine* vm) override { std::cout << "Вставьте монету сначала!" << std::endl; }
+    void ejectCoin(VendingMachine* vm) override { std::cout << "Вставьте монету сначала!" << std::endl; };
+};
+
+class HasCoinState : public State {
+public:
+    void insertCoin(VendingMachine* vm) override { std::cout << "Монета уже вставлена!" << std::endl; }
+    void dispense(VendingMachine* vm) override;
+    void ejectCoin(VendingMachine* vm) override;
+};
+
+class SoldOutState : public State {
+public:
+    void insertCoin(VendingMachine* vm) override;
+    void dispense(VendingMachine* vm) override { std::cout << "Напитки закончились!" << std::endl; };
+    void ejectCoin(VendingMachine* vm) override { std::cout << "Напитки закончились!" << std::endl; };
+};
+
+class WinnerState : public State {
+public:
+    void insertCoin(VendingMachine* vm) override { std::cout << "Монетка уже вставлена!" << std::endl; };
+    void dispense(VendingMachine* vm) override;
+    void ejectCoin(VendingMachine* vm) override;
+};
+
+class VendingMachine {
 private:
-    vector< Customer*> customers; //Список подписчиков на сигнал
-    string currentDiscount = "";
+    State* currentState;
 public:
-    void subscribe(Customer* cust)
-    {
-        customers.push_back(cust);
+    VendingMachine() {
+        currentState = new NoCoinState();
     }
-    void unsubscribe(Customer* cust)
-    {
-        auto iterator = find(customers.begin(), customers.end(), cust);
-        if (iterator != customers.end())
-        {
-            customers.erase(iterator);
-        }
-    }
-    void notify()
-    { //Запуск уведомлений
-        for (auto cust : customers)
-        {
-            cust->update(currentDiscount);
-        }
-    }
-    void setDiscount(const string& disc)
-    {
-        currentDiscount = disc;
-        notify();
-    }
-
+    ~VendingMachine() { delete currentState; }
+    void setState(State* s) { delete currentState; currentState = s; }
+    void insertCoin() { currentState->insertCoin(this); }
+    void ejectCoin() { currentState->ejectCoin(this); }
+    void dispense() { currentState->dispense(this); }
 };
 
-class RegularCustomer : public Customer
-{
-private:
-    string name = "";
-public:
-    RegularCustomer(const string& n) :name(n) {}
-    void update(const string& message) override
+void NoCoinState::insertCoin(VendingMachine* vm) {
+    std::cout << "Монета вставлена." << std::endl;
+    vm->setState(new WinnerState()); // лотерея вместо обычного
+}
+
+void HasCoinState::dispense(VendingMachine* vm) {
+    std::cout << "Напиток выдан!" << std::endl;
+    vm->setState(new SoldOutState());
+}
+
+void SoldOutState::insertCoin(VendingMachine* vm) {
+    std::cout << "Напиток выдан!" << std::endl;
+    vm->setState(new SoldOutState());
+}
+
+void HasCoinState::ejectCoin(VendingMachine* vm) {
+    std::cout << "Монетка вернулась!" << std::endl;
+    vm->setState(new NoCoinState());
+}
+
+void WinnerState::dispense(VendingMachine* vm) {
+    std::cout << "Напиток выдан!" << std::endl;
+    if (rand() % 2 == 1)
     {
-        cout << "Покупатель " << name << " получил уведомление: " << message << endl;
+        std::cout << "Вы выйграли подолнительный напиток!" << std::endl;
     }
-};
+    vm->setState(new NoCoinState());
+}
 
-class VIPCustomer : public Customer
-{
-private:
-    string name = "";
-public:
-    VIPCustomer(const string& n) :name(n) {}
-    void update(const string& message) override
+void WinnerState::ejectCoin(VendingMachine* vm) {
+    if (rand() % 2 == 0)
     {
-        cout
-            << "VIP Покупатель "
-            << name
-            << " получил ЭКСКЛЮЗИВНОЕ уведомление: "
-            << message
-            << " + БОНУС!"
-            << endl;
+        std::cout << "Монетка вернулась!" << std::endl;
+        vm->setState(new NoCoinState());
     }
-};
-
-// Новый класс наблюдателя - EmailCustomer
-class EmailCustomer : public Customer
-{
-private:
-    string name = "";
-public:
-    EmailCustomer(const string& n) : name(n) {}
-
-    void update(const string& message) override
+    else
     {
-        cout << "Email to " << name << ": " << message << endl;
+        std::cout << "Монетка вернулась, но автомат всё ещё может выдать напиток!" << std::endl;
     }
-};
+}
 
-int main()
-{
-    setlocale(LC_ALL, "RUS");
-    Store store;
-    RegularCustomer yamilya("Ямиля");
-    RegularCustomer vika("Вика");
-    VIPCustomer  leyla("Лейла");
+int main() {
+    setlocale(0, "");
 
-    store.subscribe(&yamilya);
-    store.subscribe(&vika);
-    store.subscribe(&leyla);
-
-    store.setDiscount("Скидка 20% на все товары!");
-    cout << endl;
-
-    // Отписываем Вику
-    store.unsubscribe(&vika);
-
-    // Создаем и подписываем нового наблюдателя EmailCustomer
-    EmailCustomer david("Дэвид");
-    store.subscribe(&david);
-
-    // Тестируем с новой скидкой после отписки Боба (в нашем случае Вики)
-    store.setDiscount("Скидка 90% на все товары!");
-
+    VendingMachine vm;
+    vm.dispense();  // Вывод: Вставьте монету сначала!
+    vm.insertCoin();  // Вывод: Монета вставлена.
+    //vm.dispense();  // Вывод: Напиток выдан!
+    vm.ejectCoin();
+    vm.dispense(); // Нет напитков!
     return 0;
 }
